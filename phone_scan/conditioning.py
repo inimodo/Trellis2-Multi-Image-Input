@@ -19,7 +19,9 @@ class LazyFeatureMap:
     def __getitem__(self, views):
         from comfy_extras.nodes_trellis2 import _naf_upsample
         device = comfy.model_management.get_torch_device()
-        return _naf_upsample(self.naf, self.features[views], self.composites[views], self.image_size, self.target, device, device)
+        out = _naf_upsample(self.naf, self.features[views], self.composites[views], self.image_size, self.target, device, device)
+        # torch's half precision grid_sample overflows its 16-bit indices on the CPU with maps this large: garbage or a crash
+        return out.float() if device.type == "cpu" else out
 
 
 def build(clip_vision, images, c2w_world, fov, cache=None):
