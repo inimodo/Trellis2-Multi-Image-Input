@@ -20,6 +20,9 @@ def erode(mask, pixels):
     return F.avg_pool2d(m, k, stride=1, padding=pixels, count_include_pad=False)[0, 0] * m[0, 0]
 
 
+LUMA = (0.2126, 0.7152, 0.0722)
+
+
 def match(photos, masks, renders, render_masks, relight, work=512):
     """photos [V,S,S,3], masks [V,S,S]; renders of the generated texture from the same cameras at any resolution.
 
@@ -29,27 +32,37 @@ def match(photos, masks, renders, render_masks, relight, work=512):
     dim room. All fine detail stays photographic.
     Returns the photos and the per-channel gain [3] (linear light) that brings the generated texture to the same balance."""
     size = lambda x: F.interpolate(x, size=(work, work), mode="area")
-    logs, blurs, means = [], [], []
+    luma = torch.tensor(LUMA).to(photos).view(1, 3, 1, 1)
+    level = lambda x: (x * luma).sum(1, keepdim=True)
+    blurs, exposures, tints = [], [], []
     for photo, mask, render, rmask in zip(photos, masks, renders, render_masks):
         m = (size(mask[None, None]) > 0.9).float() * (size(rmask[None, None]) > 0.9).float()
         p = size(to_linear(photo).movedim(-1, 0)[None])
         r = size(to_linear(render).movedim(-1, 0)[None])
-        ratio = (r + 0.003).log() - (p + 0.003).log()
+        exposure = (level(r) + 0.003).log() - (level(p) + 0.003).log()
         if m.sum() < 64:
             m = torch.ones_like(m)
-            ratio = torch.zeros_like(ratio)
+            exposure = torch.zeros_like(exposure)
         # clipped highlights and black gaps say nothing about the balance
-        usable = m * ((p.amax(1, keepdim=True) < 0.95) & (p.amax(1, keepdim=True) > 0.01) & (r.amax(1, keepdim=True) > 0.01)).float()
+        usable = m * ((p.amax(1, keepdim=True) < 0.95) & (level(p) > 0.005) & (level(r) > 0.005)).float()
         if usable.sum() < 64:
             usable = m
-        means.append((ratio * usable).sum((0, 2, 3)) / usable.sum())
-        blurs.append(masked_blur(ratio, usable + 1e-3 * m, work * 0.05))
-    common = torch.stack(means).mean(0)
-    brightness = relight * (common * torch.tensor([0.2126, 0.7152, 0.0722]).to(common)).sum()
+        exposures.append((exposure * usable).sum() / usable.sum())
+        blurs.append(masked_blur(exposure, usable + 1e-3 * m, work * 0.05))
+        # White balance shows on greyish surfaces only. A red one has next to no green and blue, so their ratios there are
+        # noise, and would tint everything grey on the object.
+        grey = torch.ones_like(usable)
+        for x in (p, r):
+            low, high = x.amin(1, keepdim=True), x.amax(1, keepdim=True)
+            grey = grey * ((low / high.clamp_min(1e-4) - 0.3) / 0.3).clamp(0, 1) * (low > 0.005)
+        grey = grey * usable
+        tint = ((r + 0.003).log() - (p + 0.003).log() - exposure) * grey
+        tints.append((tint.sum((0, 2, 3)) / (grey.sum() + 0.01 * usable.sum())).clamp(-0.4, 0.4))
+    exposures, tints = torch.stack(exposures), torch.stack(tints)
     out = []
-    for photo, mean, low in zip(photos, means, blurs):
-        shading = (low - mean[None, :, None, None]).clamp(-1.0, 1.0)
-        gain = ((mean - common + brightness)[None, :, None, None] + relight * shading).exp()
+    for photo, exposure, tint, low in zip(photos, exposures, tints, blurs):
+        shading = (low - exposure).clamp(-1.0, 1.0)
+        gain = (exposure + (relight - 1) * exposures.mean() + (tint - tints.mean(0)).view(1, 3, 1, 1) + relight * shading).exp()
         gain = F.interpolate(gain, size=photo.shape[:2], mode="bilinear", align_corners=False)[0].movedim(0, -1)
         out.append(to_srgb(to_linear(photo) * gain))
-    return torch.stack(out), (brightness - common).exp()
+    return torch.stack(out), ((relight - 1) * exposures.mean() - tints.mean(0)).exp()

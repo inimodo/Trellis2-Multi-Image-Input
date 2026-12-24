@@ -15,7 +15,7 @@ This pack drops that assumption:
 3. **Main pass**: the structure is generated again with the solved cameras, the cameras are refined on it, and shape and texture follow from there.
 4. **Photo projection**: the photos are matched once more, to the finished mesh, evened out in exposure and lighting, and projected onto the texture. The generated texture only fills what no photo saw.
 
-## Test result
+## Test results
 
 ![result](docs/result.png)
 
@@ -27,8 +27,12 @@ white balance, and lit from one side. Run on a CPU with reduced settings (12/12/
   It also brings in some of the photos' shading and exposure, so the plain colour error is a little *higher* than without them (0.156 against 0.136) in this test.
   Even, bright light when taking the photos matters.
 - **Cameras**: within about 2° (left), 8° (back) and 5° (right) of the truth. Very thin parts, like the antenna, can get a colour tint.
+  The first steps have changed since that run: cameras now start from the outlines. On this roundish object that start is about as good as the old one.
 
-Not tested yet: real phone photos, a GPU, the full default settings, and complete runs with 2 or 3 photos.
+**A real object**: four phone photos of a hand brush, seen from about 45° above, at the same reduced settings. The outlines of the finished model match the
+photos by 93 to 97%. Before the cameras were solved from the outlines, long objects like this came out distorted.
+
+Not measured yet: the full default settings on a GPU, and complete runs with 2 or 3 photos.
 
 ## Install
 

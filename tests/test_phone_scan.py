@@ -200,3 +200,18 @@ def test_remove_lighting_restores_brightness_but_keeps_the_photos_colour():
         red, green, _ = tone.to_linear(out).mean((0, 1, 2))
         assert abs(red / green - 1.25) < 0.03 and abs(gain[0] / gain[1] - 1.25) < 0.05       # the photo's colour
         assert (out - tone.to_srgb(tone.to_linear(texture) * gain)).abs().mean() < 0.01      # and both agree
+
+
+def test_a_saturated_object_does_not_tint_its_grey_parts():
+    torch.manual_seed(0)
+    grain = 0.85 + 0.3 * torch.rand(1, 64, 64, 1).repeat_interleave(8, 1).repeat_interleave(8, 2)
+    red_photo, red_made = torch.tensor([0.60, 0.030, 0.020]), torch.tensor([0.55, 0.004, 0.012])     # the model's red differs a bit
+    grey = torch.full((3,), 0.15)
+    left = (torch.arange(512) < 400)[None, None, :, None]
+    photo = tone.to_srgb(torch.where(left, red_photo, grey) * grain) .expand(2, -1, -1, -1)
+    made = tone.to_srgb(torch.where(left, red_made, grey) * grain).expand(2, -1, -1, -1)
+    masks = torch.ones(2, 512, 512)
+    for relight in (0.0, 0.6, 1.0):
+        out, gain = tone.match(photo, masks, made, masks, relight=relight)
+        part = tone.to_linear(out)[:, :, 440:].mean((0, 1, 2))
+        assert part.max() / part.min() < 1.05 and gain.max() / gain.min() < 1.05
