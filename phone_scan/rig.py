@@ -65,7 +65,8 @@ def solve(points, fields, halves, turns, sizes, steps=160):
     rad = math.pi / 180
 
     with torch.inference_mode(False), torch.enable_grad():
-        fields, rays, turns, halves = fields.clone(), rays.clone(), turns.clone(), halves.clone()
+        # ComfyUI runs nodes in inference mode, whose tensors cannot take part in autograd: copy all of them
+        fields, rays, turns, halves, other = (x.clone() for x in (fields, rays, turns, halves, other))
         level = torch.tensor(HEIGHTS, dtype=torch.float32, device=dev).clone().requires_grad_(True)
         free = torch.zeros(K, V, 6, device=dev, requires_grad=True)    # turn, height, roll, log distance, x, y; in spreads
         opt = torch.optim.Adam([{"params": [level], "lr": 0.6}, {"params": [free], "lr": 0.06}])

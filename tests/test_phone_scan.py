@@ -110,7 +110,8 @@ def test_outlines_alone_give_the_camera_heights_and_distances():
     for i, (name, cam) in enumerate(truth.items()):
         mask, _ = target.render(torch.linalg.inv(V.orbit_c2w(*cam))[None], 0.7, 1024)
         photos.append((name, 90.0 * i, 15.0, torch.zeros(1024, 1024, 3), mask[0, 0]))
-    b = V.prepare(photos, focal, 256, solve=True)
+    with torch.inference_mode():        # as ComfyUI runs its nodes
+        b = V.prepare(photos, focal, 256, solve=True)
     scale = b["c2w"][:, :3, 3].norm(dim=1) / torch.tensor([c[2] for c in truth.values()])
     assert scale.max() / scale.min() < 1.1
     got = [V.camera_angles(c, b["level"]) for c in b["c2w"]]
