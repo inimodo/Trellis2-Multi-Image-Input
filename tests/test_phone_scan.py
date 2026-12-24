@@ -85,20 +85,37 @@ def test_scout_mesh_is_in_the_model_frame():
     assert torch.allclose(lo, torch.tensor([48., 4., 30.]) / 64 - .5) and torch.allclose(hi, torch.tensor([60., 8., 34.]) / 64 - .5)
 
 
-def test_prepare_centres_and_scales():
-    """The same object photographed off-centre from two distances ends up equally tall and centred."""
+def test_prepare_centres_and_keeps_true_proportions():
+    """A long object seen from above is long from its end and flat from its side: it must not be scaled to equal height."""
     photos = []
-    for name, az, h, cx, cy in (("front", 0, 300, 200, 700), ("left", 90, 150, 500, 300)):
+    for name, az, h, w, cx, cy in (("front", 0, 300, 60, 200, 700), ("left", 90, 120, 480, 420, 300)):
         mask = torch.zeros(1000, 800)
-        mask[cy - h // 2:cy + h // 2, cx - 50:cx + 50] = 1
+        mask[cy - h // 2:cy + h // 2, cx - w // 2:cx + w // 2] = 1
         photos.append((name, az, 0.0, torch.ones(1000, 800, 3) * 0.5, mask))
     b = V.prepare(photos, 28, 512)
+    height = []
     for m in b["masks"]:
         ys, xs = torch.nonzero(m > 0.5, as_tuple=True)
         assert abs((ys.min() + ys.max()) / 2 - 255.5) < 3 and abs((xs.min() + xs.max()) / 2 - 255.5) < 3
-        assert abs((ys.max() - ys.min() + 1) - 512 / V.RIG_PAD) < 8
-    d = b["c2w"][:, :3, 3].norm(dim=1)
-    assert 1.8 < d[1] / d[0] < 2.2       # half as tall in the photo = twice as far away
+        height.append(float(ys.max() - ys.min() + 1))
+    assert abs(float(xs.max() - xs.min() + 1) - 512 / V.RIG_PAD) < 8         # the longest side fills the cube
+    assert 2.2 < height[0] / height[1] < 2.8
+
+
+def test_outlines_alone_give_the_camera_heights_and_distances():
+    v, f = box_mesh()
+    target = align.MeshTarget(v, f)
+    truth, photos = {"front": (0, 38, 2.0), "left": (84, 33, 2.3), "back": (186, 42, 1.8), "right": (275, 36, 2.0)}, []
+    focal = 512 / math.tan(0.35) / 1024 * math.sqrt(2) ** -1 * V.FULL_FRAME_DIAG
+    for i, (name, cam) in enumerate(truth.items()):
+        mask, _ = target.render(torch.linalg.inv(V.orbit_c2w(*cam))[None], 0.7, 1024)
+        photos.append((name, 90.0 * i, 15.0, torch.zeros(1024, 1024, 3), mask[0, 0]))
+    b = V.prepare(photos, focal, 256, solve=True)
+    scale = b["c2w"][:, :3, 3].norm(dim=1) / torch.tensor([c[2] for c in truth.values()])
+    assert scale.max() / scale.min() < 1.1
+    got = [V.camera_angles(c, b["level"]) for c in b["c2w"]]
+    for (az, el, _), (true_az, true_el, _) in zip(got, truth.values()):
+        assert abs(el - true_el) < 10 and abs((az - got[0][0] - true_az + 180) % 360 - 180) < 10
 
 
 def test_front_view_is_canonical_and_level_undoes_the_tilt():

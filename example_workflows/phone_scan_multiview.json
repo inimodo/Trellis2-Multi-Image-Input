@@ -442,6 +442,11 @@
           "links": [
             6
           ]
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": []
         }
       ],
       "properties": {
@@ -455,7 +460,8 @@
         1024,
         90.0,
         180.0,
-        270.0
+        270.0,
+        true
       ],
       "color": "#232",
       "bgcolor": "#353"
@@ -2877,7 +2883,7 @@
         "Node name for S&R": "MarkdownNote"
       },
       "widgets_values": [
-        "# Phone Scan: 2-4 photos to 3D\n\n**1. Load your photos** in the blue group on the right of this note.\n- `FRONT`: the best photo. The model is posed to it.\n- `LEFT`: walk to **your right** about a quarter turn around the object.\n- `BACK`: the far side.\n- `RIGHT`: from the front, walk to **your left** about a quarter turn.\n\nNot using a slot? Select its Load Image node and press **Ctrl+B**.\n\n**2. Set** `focal_length_35mm` in *Phone Photos to Views*. iPhone up to X/XR: about 28. iPhone 11 to 14: 26. The photo's info shows it.\n\n**3. Run**, and look at the three previews marked **CHECK**:\n- clean cut-outs, nothing missing\n- the green outline hugs the object, twice\n\n`POOR` in the alignment report usually means a photo in the wrong slot or a bad cut-out.\n\n## Photo tips\n- Walk around the object, don't turn it\n- Same height for all photos, looking slightly down\n- Leave space around the object, don't crop\n- 1x camera, no flash, no portrait mode, even light\n- iPhone: Camera > Formats > Most Compatible (JPG)\n\n## Which knob?\n- **Wrong overall shape**: change the seed in *KSampler (scout)* and *KSampler (structure)*, to the same number\n- **Doubled details on the texture**: raise `elastic_snap` in *Align photos to final mesh* to 0.06\n- **Shadows baked in**: raise `remove_lighting`\n- **Colours too flat**: lower `remove_lighting`\n- **Out of VRAM or too slow**: `target_resolution` 1024\n\n## Models\nNew download (put it in `models/diffusion_models`):\n[pixal3d_multiview_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/Pixal3D/resolve/main/diffusion_models/pixal3d_multiview_int8_convrot.safetensors) (5.6 GB)\n\nEverything else is the same as in the stock Pixal3D template. Needs ComfyUI 0.46 or later.\n"
+        "# Phone Scan: 2-4 photos to 3D\n\n**1. Load your photos** in the blue group on the right of this note.\n- `FRONT`: the best photo. The model is posed to it.\n- `LEFT`: walk to **your right** about a quarter turn around the object.\n- `BACK`: the far side.\n- `RIGHT`: from the front, walk to **your left** about a quarter turn.\n\nNot using a slot? Select its Load Image node and press **Ctrl+B**.\n\n**2. Set** `focal_length_35mm` in *Phone Photos to Views*. iPhone up to X/XR: about 28. iPhone 11 to 14: 26. The photo's info shows it.\n\n**3. Run**, and look at the three previews marked **CHECK**:\n- clean cut-outs, nothing missing\n- the green outline hugs the object, twice\n\n`POOR` in the alignment report usually means a photo in the wrong slot or a bad cut-out.\n\n## Photo tips\n- Walk around the object, don't turn it\n- About the same height and distance for all photos, looking down 15 to 40\u00b0\n- Leave space around the object, don't crop\n- 1x camera, no flash, no portrait mode, even light\n- iPhone: Camera > Formats > Most Compatible (JPG)\n\n## Which knob?\n- **Wrong overall shape**: change the seed in *KSampler (scout)* and *KSampler (structure)*, to the same number\n- **Doubled details on the texture**: raise `elastic_snap` in *Align photos to final mesh* to 0.06\n- **Shadows baked in**: raise `remove_lighting`\n- **Colours too flat**: lower `remove_lighting`\n- **Out of VRAM or too slow**: `target_resolution` 1024\n\n## Models\nNew download (put it in `models/diffusion_models`):\n[pixal3d_multiview_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/Pixal3D/resolve/main/diffusion_models/pixal3d_multiview_int8_convrot.safetensors) (5.6 GB)\n\nEverything else is the same as in the stock Pixal3D template. Needs ComfyUI 0.46 or later.\n"
       ],
       "title": "READ ME",
       "color": "#222",

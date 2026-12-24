@@ -64,19 +64,22 @@ class PhonePhotosToViews(IO.ComfyNode):
                                tooltip="35mm-equivalent focal length of the phone camera, shown in the photo's info. iPhone 1x camera: 28 up to iPhone X/XR (26-29), "
                                        "26 from iPhone 11, 24 from 14 Pro. 2x lens: 52-56. Use uncropped photos: cropping changes it."),
                 IO.Float.Input("camera_height_deg", default=15.0, min=-80, max=80, step=1,
-                               tooltip="How far the phone looked down on the object: 0 = level with it, 15 = slightly above, 45 = steep."),
+                               tooltip="How far the phone looked down on the object: 0 = level with it, 15 = slightly above, 45 = steep. "
+                                       "Only used with a single photo or with solve_cameras off."),
                 IO.Int.Input("photo_size", default=2048, min=1024, max=4096, step=256, advanced=True,
                              tooltip="Resolution the photos are kept at for the texture. The 3D model itself always sees 1024."),
                 IO.Int.Input("matting_resolution", default=1024, min=256, max=4096, step=32, advanced=True,
                              tooltip="Size the background removal model was trained at: 1024 for BiRefNet, 2048 for BiRefNet_HR."),
                 *[angle(n) for n in V.SLOTS[1:]],
+                IO.Boolean.Input("solve_cameras", default=True, optional=True,
+                                 tooltip="Works out the camera height and distance of every photo from the outlines. Off: camera_height_deg and equal distances."),
             ],
-            outputs=[Views.Output(display_name="views"), IO.Image.Output(display_name="preview")],
+            outputs=[Views.Output(display_name="views"), IO.Image.Output(display_name="preview"), IO.String.Output(display_name="report")],
         )
 
     @classmethod
     def execute(cls, bg_removal_model, front, focal_length_35mm, camera_height_deg, photo_size, matting_resolution,
-                left_angle, back_angle, right_angle, left=None, back=None, right=None):
+                left_angle, back_angle, right_angle, left=None, back=None, right=None, solve_cameras=True):
         angles = {"front": 0.0, "left": left_angle, "back": back_angle, "right": right_angle}
         photos = []
         for name, image in (("front", front), ("left", left), ("back", back), ("right", right)):
@@ -85,11 +88,13 @@ class PhonePhotosToViews(IO.ComfyNode):
             image = image[:1, ..., :3]
             mask = bg_removal_model.encode_image(image, image_size=matting_resolution)[0]
             photos.append((name, angles[name], camera_height_deg, image[0].cpu().float(), mask.cpu().float()))
-        bundle = V.prepare(photos, focal_length_35mm, photo_size)
+        bundle = V.prepare(photos, focal_length_35mm, photo_size, solve_cameras)
         for w in bundle["warnings"]:
             logging.warning(f"Phone Scan: {w}; retake it with some space around the object for a better result.")
         small = F.interpolate((bundle["images"] * bundle["masks"][..., None]).movedim(-1, 1), size=(768, 768), mode="area").movedim(1, -1)
-        return IO.NodeOutput(bundle, _to_out(small))
+        report = "\n".join([bundle["report"], *bundle["warnings"]]).strip() or "Cameras set by hand."
+        logging.info("Phone Scan: " + report)
+        return IO.NodeOutput(bundle, _to_out(small), report, ui=UI.PreviewText(report))
 
 
 class PhoneViewsConditioning(IO.ComfyNode):

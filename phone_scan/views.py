@@ -14,6 +14,10 @@ import scipy.ndimage as ndi
 import torch
 import torch.nn.functional as F
 
+import comfy.model_management
+
+from . import rig
+
 SLOTS = ("front", "left", "back", "right")
 RIG_PAD = 1.1            # the unit cube spans 1/1.1 of the frame, as in Pixal3D's training rig
 FULL_FRAME_DIAG = 43.27  # mm, for 35mm-equivalent focal lengths
@@ -109,8 +113,30 @@ def _reproject(rgba, R, focal_px, half_tan, size):
     return out[..., :3].clamp(0, 1), out[..., 3].clamp(0, 1) * inside
 
 
-def prepare(photos, focal_35mm, size):
-    """photos: [(name, azimuth, elevation, image [H,W,3], mask [H,W])], front first. Returns a view bundle."""
+def _solve_rig(items):
+    """Cameras from the outlines of 2 or more photos. Returns (c2w around an object of size 1, report)."""
+    points, fields, halves = [], [], []
+    for it in items:
+        H, W = it["solid"].shape
+
+        def rays(x, y, it=it, H=H, W=W):
+            p = torch.tensor(np.stack([(x - W / 2) / it["focal"], (y - H / 2) / it["focal"], np.ones(len(x))], 1), dtype=torch.float32) @ it["R"]
+            return p[:, :2] / p[:, 2:]
+        half = 0.75 * max(it["w"], it["h"])
+        flat = torch.from_numpy(it["solid"]).float()[..., None].expand(-1, -1, 4)
+        points.append(rig._outline(it["solid"], rays))
+        fields.append(rig._field(_reproject(flat, it["R"], it["focal"], half, rig.FIELD)[1], half))
+        halves.append(half)
+    device = comfy.model_management.get_torch_device()
+    c2w, heights, misfit = rig.solve(points, torch.stack(fields).to(device), halves, [it["az"] for it in items], [max(it["w"], it["h"]) for it in items])
+    seen = ", ".join(f"{it['name']} {h:.0f}" for it, h in zip(items, heights))
+    verdict = "good" if misfit < 0.01 else "ok" if misfit < 0.025 else "POOR - check the cut-outs, the slots and the focal length"
+    return c2w, f"camera height in degrees: {seen}\noutlines disagree by {misfit:.1%} of the object's size: {verdict}"
+
+
+def prepare(photos, focal_35mm, size, solve=False):
+    """photos: [(name, azimuth, elevation, image [H,W,3], mask [H,W])], front first. Returns a view bundle.
+    solve: work out heights and distances from the outlines instead of using the given elevation."""
     items = []
     for name, az, el, image, mask in photos:
         cleaned = clean_mask(mask)
@@ -123,21 +149,28 @@ def prepare(photos, focal_35mm, size):
                                      ("left", solid[:, :2].any()), ("right", solid[:, -2:].any())) if hit]
         focal_px = focal_35mm / FULL_FRAME_DIAG * math.hypot(H, W)
         R, (w, h) = _centre_object(solid, focal_px)
-        items.append(dict(name=name, az=az, el=el, image=image, mask=mask, focal=focal_px, R=R, w=w, h=h, touching=touching))
+        items.append(dict(name=name, az=az, el=el, image=image, mask=mask, solid=solid, focal=focal_px, R=R, w=w, h=h, touching=touching))
 
-    # The object is equally tall in every view, however close the phone was: its height fixes each camera's distance.
+    # The photos were taken from about the same distance, unless the outlines say otherwise. (That the object is equally
+    # tall in every view only holds at eye level: seen from above, a brush is long from its end and flat from its side.)
+    apparent = [max(it["w"], it["h"]) for it in items]
+    report = ""
+    if solve and len(items) > 1:
+        cameras, report = _solve_rig(items)
+    else:
+        cameras = torch.stack([orbit_c2w(it["az"], it["el"], 1.0) for it in items])
     # The largest side of the object then fills the unit cube.
-    height = 1.0 / max(1.0, max(it["w"] / it["h"] for it in items))
-    images, masks, c2w, fov = [], [], [], []
-    for it in items:
-        distance = height / it["h"]
+    distances = cameras[:, :3, 3].norm(dim=1)
+    cameras[:, :3, 3] /= max(a * float(d) for a, d in zip(apparent, distances))
+    images, masks, fov = [], [], []
+    for it, camera in zip(items, cameras):
+        distance = float(camera[:3, 3].norm())
         half_tan = RIG_PAD * 0.5 / distance
         img, msk = _reproject(torch.cat([it["image"], it["mask"][..., None]], -1), it["R"], it["focal"], half_tan, size)
         images.append(img)
         masks.append(msk)
-        c2w.append(orbit_c2w(it["az"], it["el"], distance))
         fov.append(2 * math.atan(half_tan))
-    c2w, turn = rebase_to_front(torch.stack(c2w))
+    c2w, turn = rebase_to_front(cameras)
     return {"names": [it["name"] for it in items], "images": torch.stack(images), "masks": torch.stack(masks),
-            "c2w": c2w, "fov": torch.tensor(fov), "level": turn.T, "encoded": {},
+            "c2w": c2w, "fov": torch.tensor(fov), "level": turn.T, "encoded": {}, "report": report,
             "warnings": [f"'{it['name']}' photo: the object is cut off at the {', '.join(it['touching'])} edge" for it in items if it["touching"]]}

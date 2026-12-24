@@ -10,7 +10,7 @@ A ComfyUI workflow and a small node pack built on **Pixal3D multi-view** (TRELLI
 It assumes a perfect studio rig: exactly 90° between views, level camera, identical scale. Handheld photos never are.
 This pack drops that assumption:
 
-1. **Cut out and scale**: each photo is re-projected so the object is centred and equally tall in all of them. The phone's focal length gives the true perspective.
+1. **Cut out and solve the rig**: how high, how far away and at which angle each photo was taken is worked out from the outlines alone, because all of them have to belong to one object. The phone's focal length gives the true perspective.
 2. **Scout pass**: a quick, rough shape is generated. Each photo's camera is then *solved*: its outline has to fit that shape, and the surface it shares with the other photos has to look the same in both.
 3. **Main pass**: the structure is generated again with the solved cameras, the cameras are refined on it, and shape and texture follow from there.
 4. **Photo projection**: the photos are matched once more, to the finished mesh, evened out in exposure and lighting, and projected onto the texture. The generated texture only fills what no photo saw.
@@ -65,7 +65,7 @@ This matters more than any setting.
 - **Walk around the object, don't turn it.** Turning it moves the shadows with it. If you have to turn it, use soft, even light.
 - **Slots:** `front` first. Walk to **your right** a quarter turn for `left`, another quarter for `back`, another for `right`.
   (`left` is the object's own left side, like a person facing you.) It need not be exact, the cameras are solved. If the sides come out mirrored, these two are swapped.
-- **Keep the same height** in all photos, looking slightly down (about 15°). Set `camera_height_deg` if it was much more or less.
+- **Keep about the same height and distance** in all photos, looking down 15 to 40°. The exact values are solved, nothing to enter.
 - Fill about two thirds of the frame, with **space on every side**. A cut-off object cannot be aligned.
 - Step back and use the 1x camera, not the ultra-wide one. No portrait mode, no flash. **Do not crop** the photos.
 - Even light and a plain background that differs from the object. Avoid glass, chrome and very glossy things.
@@ -76,6 +76,7 @@ With 2, use front and back. Bypass unused Load Image nodes with **Ctrl+B**.
 
 ## Check these while it runs
 
+- **Sensible camera heights?** (*Phone Photos to Views* prints them) They should be close to how you held the phone, and the outlines should disagree by less than 1%.
 - **Clean cut-outs?** (group 3) Missing parts or leftover background ruin everything after it.
 - **Green outline hugs the object?** (groups 4 and 9) The node also prints the angle it found and a match score per photo. `POOR` usually means a photo in the wrong slot or a bad cut-out.
 - **Are the angles plausible?** On roundish or plain objects the outline can match well at a slightly wrong angle. If a printed angle is far from where you stood, set the real one in *Phone Photos to Views* and lower `search_degrees`.
