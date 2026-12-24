@@ -219,7 +219,7 @@ class PhoneViewsToBake(IO.ComfyNode):
                 Views.Input("views"),
                 IO.Mesh.Input("mesh", tooltip="Unwrapped mesh carrying the generated base colour (Apply Texture to Mesh)."),
                 IO.Float.Input("remove_lighting", default=0.6, min=0, max=1, step=0.05,
-                               tooltip="0 = photo lighting stays baked in, 1 = large-scale light and shadow replaced by the generated albedo. Fine detail always comes from the photos."),
+                               tooltip="0 = photo lighting stays baked in, 1 = overall brightness and large-scale light and shadow replaced by the generated albedo's. Fine detail always comes from the photos."),
                 IO.Int.Input("edge_trim", default=6, min=0, max=64,
                              tooltip="Pixels trimmed off the object's outline in each photo, so no background colour ends up on the model."),
             ],

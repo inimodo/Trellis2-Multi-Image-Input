@@ -168,3 +168,17 @@ def test_tone_match_removes_exposure_drift_but_keeps_detail():
     assert (photos[0] - photos[1]).abs().mean() > 0.05
     assert (out[0] - out[1]).abs().mean() < 0.01
     assert torch.corrcoef(torch.stack([out[0].flatten(), albedo[0].flatten()]))[0, 1] > 0.98
+
+
+def test_remove_lighting_restores_brightness_but_keeps_the_photos_colour():
+    torch.manual_seed(0)
+    texture = 0.4 + 0.2 * torch.rand(1, 64, 64, 1).repeat_interleave(8, 1).repeat_interleave(8, 2).expand(-1, -1, -1, 3)
+    masks = torch.ones(1, 512, 512)
+    photo = tone.to_srgb(tone.to_linear(texture) * torch.tensor([0.5, 0.4, 0.4]))         # reddish object in a dim room
+    luma = lambda x: float((tone.to_linear(x).mean((0, 1, 2)) * torch.tensor([0.2126, 0.7152, 0.0722])).sum())
+    for relight, want in ((0.0, luma(photo)), (1.0, luma(texture))):
+        out, gain = tone.match(photo, masks, texture, masks, relight=relight)
+        assert abs(luma(out) / want - 1) < 0.05
+        red, green, _ = tone.to_linear(out).mean((0, 1, 2))
+        assert abs(red / green - 1.25) < 0.03 and abs(gain[0] / gain[1] - 1.25) < 0.05       # the photo's colour
+        assert (out - tone.to_srgb(tone.to_linear(texture) * gain)).abs().mean() < 0.01      # and both agree
