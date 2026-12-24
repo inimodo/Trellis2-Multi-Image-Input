@@ -23,8 +23,8 @@ Four *simulated* phone photos of a known 3D model: handheld angles up to 13° of
 white balance, and lit from one side. Run on a CPU with reduced settings (12/12/8/8 steps, 1024 resolution, 1K texture, 60k faces).
 
 - **Shape**: outlines overlap 87 to 93% with the real object from eight directions, four of them not photographed.
-- **Colour**: projecting the photos removes the generated texture's purple cast (0.034 → 0.007) and brings back real details.
-  It also brings in some of the photos' shading and exposure, so the plain colour error went *up* (0.136 → 0.177) in this test.
+- **Colour**: projecting the photos removes the generated texture's purple cast (0.034 → 0.006) and brings back real details.
+  It also brings in some of the photos' shading and exposure, so the plain colour error is a little *higher* than without them (0.156 against 0.136) in this test.
   Even, bright light when taking the photos matters.
 - **Cameras**: within about 2° (left), 8° (back) and 5° (right) of the truth. Very thin parts, like the antenna, can get a colour tint.
 
@@ -85,7 +85,7 @@ With 2, use front and back. Bypass unused Load Image nodes with **Ctrl+B**.
 | Setting | Default | Change it when |
 |---|---|---|
 | `focal_length_35mm` | 28 | Your phone differs. The photo's info shows it. iPhone up to X/XR: about 28, 11 to 14: 26, 14 Pro and later: 24 |
-| `remove_lighting` | 0.6 | Lower for exact photo colours, higher if shadows are baked in |
+| `remove_lighting` | 0.6 | Lower for the photos' exact brightness and colours, higher if the model is too dark or shadows are baked in |
 | `elastic_snap` | 0.03 | Raise to 0.06 if details are doubled where photos meet, 0 to disable |
 | seed in **both** KSamplers (scout) and (structure) | 56 | The overall shape is wrong. Keep the two equal |
 | `target_resolution` | 1536 | 1024 when you run out of VRAM or want it faster |
