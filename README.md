@@ -15,6 +15,21 @@ This pack drops that assumption:
 3. **Main pass**: the structure is generated again with the solved cameras, the cameras are refined on it, and shape and texture follow from there.
 4. **Photo projection**: the photos are matched once more, to the finished mesh, evened out in exposure and lighting, and projected onto the texture. The generated texture only fills what no photo saw.
 
+## Test result
+
+![result](docs/result.png)
+
+Four *simulated* phone photos of a known 3D model: handheld angles up to 13° off, tilted, off-centre, with different exposure and
+white balance, and lit from one side. Run on a CPU with reduced settings (12/12/8/8 steps, 1024 resolution, 1K texture, 60k faces).
+
+- **Shape**: outlines overlap 87 to 93% with the real object from eight directions, four of them not photographed.
+- **Colour**: projecting the photos removes the generated texture's purple cast (0.034 → 0.007) and brings back real details.
+  It also brings in some of the photos' shading and exposure, so the plain colour error went *up* (0.136 → 0.177) in this test.
+  Even, bright light when taking the photos matters.
+- **Cameras**: within about 2° (left), 8° (back) and 5° (right) of the truth. Very thin parts, like the antenna, can get a colour tint.
+
+Not tested yet: real phone photos, a GPU, the full default settings, and complete runs with 2 or 3 photos.
+
 ## Install
 
 1. Update ComfyUI. **0.46 or later** is required (developed on 0.50).
